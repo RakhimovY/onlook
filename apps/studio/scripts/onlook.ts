@@ -12,6 +12,7 @@ import {
   type ControlRequest,
   type ControlResponse,
   type StudioEvent,
+  type ToolKind,
 } from '@studio/events';
 
 export interface Invocation {
@@ -46,18 +47,67 @@ export function socketPathFor(flags: Record<string, string>, env: NodeJS.Process
   return found;
 }
 
-/** The newest permission request no `permission.resolved` has answered, or `undefined`. */
-export function pendingPermission(events: readonly StudioEvent[]): Extract<StudioEvent, { type: 'permission.requested' }> | undefined {
-  const open = new Map<string, Extract<StudioEvent, { type: 'permission.requested' }>>();
+type PermissionRequest = Extract<StudioEvent, { type: 'permission.requested' }>;
+
+/** The requests no `permission.resolved` has answered, oldest first. */
+export function openPermissions(events: readonly StudioEvent[]): PermissionRequest[] {
+  const open = new Map<string, PermissionRequest>();
   for (const event of events) {
     if (event.type === 'permission.requested') open.set(event.requestId, event);
     else if (event.type === 'permission.resolved') open.delete(event.requestId);
   }
-  return [...open.values()].at(-1);
+  return [...open.values()];
 }
 
-/** What `read` prints, in order: user messages, permission requests, and the agent's text per block. A block that began before the first event given prints its deltas from there. */
-export function transcriptLines(events: readonly StudioEvent[]): string[] {
+/** The newest permission request no `permission.resolved` has answered, or `undefined`. */
+export function pendingPermission(events: readonly StudioEvent[]): PermissionRequest | undefined {
+  return openPermissions(events).at(-1);
+}
+
+const PATH_KINDS: ReadonlySet<ToolKind> = new Set(['read', 'edit', 'delete', 'move']);
+
+/** The tool row a request was announced under, folded from its `tool.start` and `tool.update` events. */
+function rowOf(toolCallId: string, events: readonly StudioEvent[]): { name?: string; kind?: ToolKind; target?: string; input?: unknown } {
+  const row: { name?: string; kind?: ToolKind; target?: string; input?: unknown } = {};
+  for (const event of events) {
+    if ((event.type !== 'tool.start' && event.type !== 'tool.update') || event.toolCallId !== toolCallId) continue;
+    if (event.type === 'tool.start') {
+      row.name = event.name;
+      row.kind = event.kind;
+    }
+    if (event.target !== undefined) row.target = event.target;
+    if (event.input !== undefined) row.input = event.input;
+  }
+  return row;
+}
+
+/** The window's approval card as lines. `events` must include the request's tool row. */
+export function permissionLines(request: PermissionRequest, events: readonly StudioEvent[]): string[] {
+  const head = `permission ${request.requestId}:`;
+  if (request.questions !== undefined) {
+    return [`${head} ${request.toolName}`, ...request.questions.flatMap((question) => [`  question: ${question.question}`, `  options: ${question.options.map((option) => option.label).join('; ')}`])];
+  }
+  const row = rowOf(request.toolCallId, events);
+  const input = (row.input ?? request.input) as { description?: unknown } | undefined;
+  const description = request.description ?? (typeof input?.description === 'string' ? input.description : undefined);
+  const label = row.kind === 'execute' ? 'command' : row.kind !== undefined && PATH_KINDS.has(row.kind) ? 'file' : 'target';
+  return [
+    `${head} ${row.name ?? request.toolName}`,
+    ...(row.target === undefined ? [] : [`  ${label}: ${row.target}`]),
+    ...(description === undefined ? [] : [`  description: ${description}`]),
+    ...(request.destructiveClass === undefined ? [] : [`  destructive: ${request.destructiveClass}`]),
+    ...(request.decisionReason === undefined ? [] : [`  reason: ${request.decisionReason}`]),
+    ...(request.options.length === 0 ? [] : [`  options: ${request.options.map((option) => `${option.label} (${option.kind})`).join('; ')}`]),
+  ];
+}
+
+/** Every open request in the transcript, with the details `permissionLines` gives. */
+export function openPermissionLines(events: readonly StudioEvent[]): string[] {
+  return openPermissions(events).flatMap((request) => permissionLines(request, events));
+}
+
+/** What `read` prints. `context` is every event, so a cut request still finds its tool row. */
+export function transcriptLines(events: readonly StudioEvent[], context: readonly StudioEvent[] = events): string[] {
   const lines: string[] = [];
   const blocks = new Map<string, { line: number; text: string; whole: boolean }>();
   const block = (blockId: string, whole: boolean) => {
@@ -70,7 +120,7 @@ export function transcriptLines(events: readonly StudioEvent[]): string[] {
   };
   for (const event of events) {
     if (event.type === 'message.user') lines.push(`you: ${event.text}`);
-    else if (event.type === 'permission.requested') lines.push(`permission ${event.requestId}: ${event.title ?? event.toolName}`);
+    else if (event.type === 'permission.requested') lines.push(...permissionLines(event, context));
     else if (event.type === 'text.start') block(event.blockId, true);
     else if (event.type === 'text.delta') block(event.blockId, false).text += event.delta;
     // The end's text is the whole block, so it replaces the deltas only when their start was seen too.
@@ -169,7 +219,10 @@ async function run(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<num
       const deadline = Date.now() + Number(flags.timeout ?? 600) * 1000;
       for (;;) {
         const state = await snapshot(project.path, Number.MAX_SAFE_INTEGER);
-        if (state.needsAttention === true || state.questionParkedSince !== undefined) return 2;
+        if (state.needsAttention === true || state.questionParkedSince !== undefined) {
+          for (const line of openPermissionLines((await snapshot(project.path, 0)).events)) console.log(line);
+          return 2;
+        }
         if (!state.isStreaming) return 0;
         if (Date.now() >= deadline) throw new Error(`timed out waiting for ${project.displayName}`);
         await sleep(500);
@@ -177,9 +230,16 @@ async function run(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<num
     }
     case 'read': {
       const project = await findProject(sub);
-      const state = await snapshot(project.path, Number(flags.since ?? 0));
-      for (const line of transcriptLines(state.events)) console.log(line);
+      const since = Number(flags.since ?? 0);
+      const state = await snapshot(project.path, since);
+      const context = since === 0 ? state.events : (await snapshot(project.path, 0)).events;
+      for (const line of transcriptLines(state.events, context)) console.log(line);
       console.error(`seq ${state.lastSeq}`);
+      return 0;
+    }
+    case 'pending': {
+      const project = await findProject(sub);
+      for (const line of openPermissionLines((await snapshot(project.path, 0)).events)) console.log(line);
       return 0;
     }
     case 'approve':
@@ -199,7 +259,7 @@ async function run(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<num
       return 0;
     }
     default:
-      throw new Error('usage: onlook projects | chats <project> | chat new <project> | send <project> "<text>" | wait <project> | read <project> | approve|deny <project> | ship <project>');
+      throw new Error('usage: onlook projects | chats <project> | chat new <project> | send <project> "<text>" | wait <project> | read <project> | pending <project> | approve|deny <project> | ship <project>');
   }
 }
 
