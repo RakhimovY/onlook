@@ -52,6 +52,17 @@ open 'release/mac/Onlook Source.app'
 
 If macOS blocks an unsigned app you built, follow macOS’s Privacy & Security guidance. Don’t disable Gatekeeper globally.
 
+To rebuild an `Onlook.app` you keep in `/Applications` without macOS asking for your keychain password again, sign each build with one stable local identity. The identity `Onlook Local Signing` is a self-signed code-signing certificate in your login keychain; create it once, and the script fails without it.
+
+```sh
+bun run build
+(cd apps/studio && bunx electron-builder --mac --arm64 --dir --config electron-builder.yml --publish never -c.mac.identity=- -c.appId=com.onlook.studio -c.productName=Onlook)
+sh apps/studio/scripts/sign-local.sh release/mac-arm64/Onlook.app
+# quit Onlook, then replace /Applications/Onlook.app with release/mac-arm64/Onlook.app
+```
+
+The overrides keep the bundle ID `com.onlook.studio` of the installed app. `bun run build:dmg` builds `Onlook Source` with `com.onlook.studio.source` instead, which macOS treats as a different app.
+
 ## Separate from official Onlook
 
 Onlook Source uses bundle ID `com.onlook.studio.source` and stores its data in `~/Library/Application Support/Onlook Studio`, the folder official Onlook uses, so both apps show the same projects and chats. It doesn’t install official Onlook’s updates. To update your source build, pull the repository, install dependencies again, and rebuild.
