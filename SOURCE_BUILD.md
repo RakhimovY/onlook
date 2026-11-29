@@ -54,7 +54,7 @@ If macOS blocks an unsigned app you built, follow macOS’s Privacy & Security g
 
 ## Separate from official Onlook
 
-Onlook Source uses bundle ID `com.onlook.studio.source` and stores its data in `~/Library/Application Support/Onlook Studio Source`. It doesn’t read official Onlook’s data or install its updates. To update your source build, pull the repository, install dependencies again, and rebuild.
+Onlook Source uses bundle ID `com.onlook.studio.source` and stores its data in `~/Library/Application Support/Onlook Studio`, the folder official Onlook uses, so both apps show the same projects and chats. It doesn’t install official Onlook’s updates. To update your source build, pull the repository, install dependencies again, and rebuild.
 
 Official builds use a separate cloud build configuration, which adds sign-in, cloud services and updates. Signing or packaging a source build doesn't make it an official build.
 

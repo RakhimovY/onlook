@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'bun:test';
 import { t } from '@studio/i18n';
-import { buildIdentity } from './build-kind.js';
+import { BUILD_IDENTITY } from './build-kind.js';
 
 const startup = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
 const menu = readFileSync(new URL('./menu/index.ts', import.meta.url), 'utf8');
@@ -15,8 +15,7 @@ describe('the Safe Storage application name', () => {
 
   it('keeps user data pinned independently of the Safe Storage namespace', () => {
     expect(startup).toContain("join(app.getPath('appData'), identity.dataFolder)");
-    expect(buildIdentity(true).dataFolder).toBe('Onlook Studio');
-    expect(buildIdentity(false).dataFolder).toBe('Onlook Studio Source');
+    expect(BUILD_IDENTITY.dataFolder).toBe('Onlook Studio');
     expect(startup).toContain("app.setPath('userData', pinnedUserData)");
   });
 
@@ -42,8 +41,7 @@ describe('the Safe Storage application name', () => {
 
   it('keeps the About panel named Onlook rather than the encryption namespace', () => {
     expect(startup).toContain("applicationName: t('app.name')");
-    expect(buildIdentity(true).productName).toBe('Onlook');
-    expect(buildIdentity(false).productName).toBe('Onlook Source');
+    expect(BUILD_IDENTITY.productName).toBe('Onlook');
     expect(startup).not.toContain('app.getName()');
   });
 

@@ -5,8 +5,5 @@ export const OFFICIAL_BUILD = typeof __OFFICIAL_BUILD__ === 'boolean'
   ? __OFFICIAL_BUILD__
   : devSwitches.testOfficialBuild === '1';
 
-export function buildIdentity(official: boolean): { appId: string; productName: string; dataFolder: string } {
-  return official
-    ? { appId: 'com.onlook.studio', productName: 'Onlook', dataFolder: 'Onlook Studio' }
-    : { appId: 'com.onlook.studio', productName: 'Onlook', dataFolder: 'Onlook Studio' };
-}
+// Source and official builds share this identity. The source bundle ID is set in electron-builder.yml.
+export const BUILD_IDENTITY = { appId: 'com.onlook.studio', productName: 'Onlook', dataFolder: 'Onlook Studio' } as const;

@@ -30,7 +30,6 @@ describe('parseInvocation', () => {
 describe('socketPathFor', () => {
   const home = '/home/u';
   const official = `${home}/Library/Application Support/Onlook Studio/control.sock`;
-  const source = `${home}/Library/Application Support/Onlook Studio Source/control.sock`;
 
   it('prefers --socket, then ONLOOK_CONTROL_SOCKET, without looking at the disk', () => {
     const none = () => false;
@@ -38,13 +37,12 @@ describe('socketPathFor', () => {
     expect(socketPathFor({}, { ONLOOK_CONTROL_SOCKET: '/b.sock' }, home, none)).toBe('/b.sock');
   });
 
-  it('uses whichever default socket exists, the official build first', () => {
-    expect(socketPathFor({}, {}, home, (path) => path === source)).toBe(source);
+  it('uses the default socket when it exists', () => {
     expect(socketPathFor({}, {}, home, () => true)).toBe(official);
   });
 
-  it('names both default locations when neither exists', () => {
-    expect(() => socketPathFor({}, {}, home, () => false)).toThrow(`${official} or ${source}`);
+  it('names the default location when it does not exist', () => {
+    expect(() => socketPathFor({}, {}, home, () => false)).toThrow(official);
   });
 });
 

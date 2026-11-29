@@ -13,7 +13,7 @@ Set it when the app starts; a running app does not pick it up. A command that ne
 
 ## Socket
 
-`control.sock` lives in the state folder, the same one that holds the app's data. On macOS that is `~/Library/Application Support/Onlook Studio/control.sock` for the official build and `~/Library/Application Support/Onlook Studio Source/control.sock` for a source build. `STUDIO_STATE_ROOT` moves it. The file is created with mode `0600` and removed on quit. Only the user who runs Onlook can connect.
+`control.sock` lives in the state folder, the same one that holds the app's data. On macOS that is `~/Library/Application Support/Onlook Studio/control.sock` for both the official and the source build. `STUDIO_STATE_ROOT` moves it. The file is created with mode `0600` and removed on quit. Only the user who runs Onlook can connect.
 
 ## Protocol
 
@@ -45,7 +45,7 @@ bun apps/studio/scripts/onlook.ts chats "Landing"
 bun apps/studio/scripts/onlook.ts ship "Landing"                 # sends the fixed commit, push and open-PR prompt; never merges
 ```
 
-The CLI uses `--socket <path>` or `ONLOOK_CONTROL_SOCKET` when either is set. Otherwise it uses whichever of the two default sockets exists, the official build's first.
+The CLI uses `--socket <path>` or `ONLOOK_CONTROL_SOCKET` when either is set. Otherwise it uses the default socket in the `Onlook Studio` folder.
 
 To run it as `onlook` from any folder, run `sh apps/studio/scripts/install-cli.sh` once. It writes `~/.local/bin/onlook`, which runs the CLI in the checkout at `ONLOOK_REPO` (default `~/projects/onlook`) with the `bun` found at install time. That checkout needs `bun install`, and `~/.local/bin` must be on `PATH`. Rerun the script if `bun` moves.
 
