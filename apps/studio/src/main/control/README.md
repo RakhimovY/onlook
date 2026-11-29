@@ -9,11 +9,11 @@ ONLOOK_CONTROL=1 bun dev                                  # source build
 ONLOOK_CONTROL=1 /Applications/Onlook.app/Contents/MacOS/Onlook   # packaged build, from a shell
 ```
 
-Set it when the app starts; a running app does not pick it up. Each project must be open in a tab, because a prompt goes to the project's running agent session, as it does from the window.
+Set it when the app starts; a running app does not pick it up. A prompt starts the project's agent session if none is running, as opening its tab does, so the project needs no window.
 
 ## Socket
 
-`control.sock` lives in the state folder, the same one that holds the app's data. The default on macOS is `~/Library/Application Support/Onlook Studio/control.sock` for the official build and `Onlook Studio Source` for a source build. `STUDIO_STATE_ROOT` moves it. The file is created with mode `0600` and removed on quit. Only the user who runs Onlook can connect.
+`control.sock` lives in the state folder, the same one that holds the app's data. On macOS that is `~/Library/Application Support/Onlook Studio/control.sock` for the official build and `~/Library/Application Support/Onlook Studio Source/control.sock` for a source build. `STUDIO_STATE_ROOT` moves it. The file is created with mode `0600` and removed on quit. Only the user who runs Onlook can connect.
 
 ## Protocol
 
@@ -21,7 +21,7 @@ One JSON object per line, one JSON response per line, answered in order.
 
 | Request | Response `result` |
 |---|---|
-| `{"op":"projects"}` | `ControlProject[]`: `displayName`, `workspace`, `path`, `branch`, `harness`, `model`, `baseBranch`, `busy` |
+| `{"op":"projects"}` | `ControlProject[]`: `displayName`, `workspace`, `path`, `branch`, `harness`, `model`, `shipPrompt`, `busy` |
 | `{"op":"snapshot","project":"<p>","sinceSeq":0}` | the agent snapshot (events, `isStreaming`, `needsAttention`, `lastSeq`) |
 | `{"op":"command","project":"<p>","command":{...}}` | `{"accepted": boolean}` |
 
@@ -41,10 +41,10 @@ bun apps/studio/scripts/onlook.ts read "Landing" --since 120
 bun apps/studio/scripts/onlook.ts approve "Landing"              # or deny
 bun apps/studio/scripts/onlook.ts chat new "Landing"
 bun apps/studio/scripts/onlook.ts chats "Landing"
-bun apps/studio/scripts/onlook.ts ship "Landing"                 # sends the git pill's "open a pull request" prompt
+bun apps/studio/scripts/onlook.ts ship "Landing"                 # sends the prompt the git pill shows for the project's state
 ```
 
-`--socket <path>` or `ONLOOK_CONTROL_SOCKET` points the CLI at another socket.
+The CLI uses `--socket <path>` or `ONLOOK_CONTROL_SOCKET` when either is set. Otherwise it uses whichever of the two default sockets exists, the official build's first.
 
 ## Security
 

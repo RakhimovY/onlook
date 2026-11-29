@@ -19,10 +19,23 @@ describe('parseInvocation', () => {
 });
 
 describe('socketPathFor', () => {
-  it('prefers --socket, then ONLOOK_CONTROL_SOCKET, then the official state folder', () => {
-    expect(socketPathFor({ socket: '/a.sock' }, { ONLOOK_CONTROL_SOCKET: '/b.sock' }, '/home/u')).toBe('/a.sock');
-    expect(socketPathFor({}, { ONLOOK_CONTROL_SOCKET: '/b.sock' }, '/home/u')).toBe('/b.sock');
-    expect(socketPathFor({}, {}, '/home/u')).toBe('/home/u/Library/Application Support/Onlook Studio/control.sock');
+  const home = '/home/u';
+  const official = `${home}/Library/Application Support/Onlook Studio/control.sock`;
+  const source = `${home}/Library/Application Support/Onlook Studio Source/control.sock`;
+
+  it('prefers --socket, then ONLOOK_CONTROL_SOCKET, without looking at the disk', () => {
+    const none = () => false;
+    expect(socketPathFor({ socket: '/a.sock' }, { ONLOOK_CONTROL_SOCKET: '/b.sock' }, home, none)).toBe('/a.sock');
+    expect(socketPathFor({}, { ONLOOK_CONTROL_SOCKET: '/b.sock' }, home, none)).toBe('/b.sock');
+  });
+
+  it('uses whichever default socket exists, the official build first', () => {
+    expect(socketPathFor({}, {}, home, (path) => path === source)).toBe(source);
+    expect(socketPathFor({}, {}, home, () => true)).toBe(official);
+  });
+
+  it('names both default locations when neither exists', () => {
+    expect(() => socketPathFor({}, {}, home, () => false)).toThrow(`${official} or ${source}`);
   });
 });
 

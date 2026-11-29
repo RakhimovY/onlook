@@ -7,9 +7,14 @@ const projects: ControlProject[] = [
   { displayName: 'Docs', workspace: 'site', path: '/work/site-docs', branch: 'docs', busy: true },
 ];
 
+const opened: string[] = [];
+
 function fakeDeps(sent: Array<{ path: string; command: ClientCommand }> = []): ControlDeps {
   return {
     projects: () => projects,
+    open: async (path) => {
+      opened.push(path);
+    },
     snapshot: (path, sinceSeq) => (path === '/work/site-docs' ? ({ events: [], isStreaming: true, lastSeq: sinceSeq ?? 0 } as unknown as AgentSnapshot) : undefined),
     command: async (path, command) => {
       sent.push({ path, command });
@@ -56,6 +61,13 @@ describe('handleControlRequest', () => {
     const response = await handleControlRequest(fakeDeps(sent), request({ op: 'command', project: 'Landing', command: { type: 'prompt', text: 'hi' } }));
     expect(response).toEqual({ ok: true, result: { accepted: true } });
     expect(sent).toEqual([{ path: '/work/site-landing', command: { type: 'prompt', text: 'hi', answersQuestion: true } }]);
+  });
+
+  it('starts the project session before a prompt, and not before other commands', async () => {
+    opened.length = 0;
+    await handleControlRequest(fakeDeps(), request({ op: 'command', project: 'Landing', command: { type: 'prompt', text: 'hi' } }));
+    await handleControlRequest(fakeDeps(), request({ op: 'command', project: 'Docs', command: { type: 'interrupt' } }));
+    expect(opened).toEqual(['/work/site-landing']);
   });
 
   it('rebuilds each command from named fields and drops anything else', async () => {

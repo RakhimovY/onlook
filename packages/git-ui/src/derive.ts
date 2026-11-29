@@ -2,6 +2,16 @@ import type { GitMeasurement, GitPillDefaults, GitSnapshotRow } from '@studio/ev
 import { isActionable, workingAsFor } from './state.js';
 import type { GitCardStateId, GitPillState, GitPillStateId, GitPullRequest } from './state.js';
 
+export type PillPromptKey =
+  | 'gitStatus.prompt.create-pr'
+  | 'gitStatus.prompt.push'
+  | 'gitStatus.prompt.upload-changes'
+  | 'gitStatus.prompt.download-changes'
+  | 'gitStatus.prompt.fix-checks'
+  | 'gitStatus.prompt.resolve-conflicts'
+  | 'gitStatus.prompt.connect-github'
+  | 'gitStatus.prompt.merge';
+
 export function derivePillState(
   row: GitSnapshotRow | undefined,
   defaults: GitPillDefaults,
@@ -86,4 +96,28 @@ export function cardStateFor(state: GitPillState): GitCardStateId {
 
 export function restOf(state: GitPillState): GitPillState {
   return state.mode === 'stale' ? { ...state, mode: undefined } : state;
+}
+
+/** The catalog key of the prompt a press sends. Literal keys, so the renderer and main both type-check them against the catalog. */
+export function promptKeyFor(state: GitPillState): PillPromptKey | undefined {
+  switch (state.id) {
+    case 'create-pr':
+      return 'gitStatus.prompt.create-pr';
+    case 'push':
+      return 'gitStatus.prompt.push';
+    case 'upload-changes':
+      return 'gitStatus.prompt.upload-changes';
+    case 'download-changes':
+      return 'gitStatus.prompt.download-changes';
+    case 'fix-checks':
+      return 'gitStatus.prompt.fix-checks';
+    case 'resolve-conflicts':
+      return 'gitStatus.prompt.resolve-conflicts';
+    case 'connect-github':
+      return 'gitStatus.prompt.connect-github';
+    case 'ready-to-merge':
+      return state.dropdownDefault === 'merge' ? 'gitStatus.prompt.merge' : undefined;
+    default:
+      return undefined;
+  }
 }

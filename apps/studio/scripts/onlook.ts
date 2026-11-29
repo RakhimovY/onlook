@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 // `bun apps/studio/scripts/onlook.ts <command>`: drives Onlook through its local control socket (ONLOOK_CONTROL=1).
+import { existsSync } from 'node:fs';
 import { connect } from 'node:net';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -12,7 +13,6 @@ import {
   type ControlResponse,
   type StudioEvent,
 } from '@studio/events';
-import { t } from '@studio/i18n';
 
 export interface Invocation {
   positionals: string[];
@@ -36,8 +36,14 @@ export function parseInvocation(argv: readonly string[]): Invocation {
   return { positionals, flags };
 }
 
-export function socketPathFor(flags: Record<string, string>, env: NodeJS.ProcessEnv, home: string): string {
-  return flags.socket ?? env.ONLOOK_CONTROL_SOCKET ?? join(home, 'Library', 'Application Support', 'Onlook Studio', 'control.sock');
+/** `--socket` or `ONLOOK_CONTROL_SOCKET`, else the one default socket that exists: the official build's, then the source build's. */
+export function socketPathFor(flags: Record<string, string>, env: NodeJS.ProcessEnv, home: string, exists: (path: string) => boolean = existsSync): string {
+  const explicit = flags.socket ?? env.ONLOOK_CONTROL_SOCKET;
+  if (explicit !== undefined) return explicit;
+  const candidates = ['Onlook Studio', 'Onlook Studio Source'].map((folder) => join(home, 'Library', 'Application Support', folder, 'control.sock'));
+  const found = candidates.find(exists);
+  if (found === undefined) throw new Error(`no control socket at ${candidates.join(' or ')}; start Onlook with ONLOOK_CONTROL=1, or pass --socket`);
+  return found;
 }
 
 /** The newest permission request no `permission.resolved` has answered, or `undefined`. */
@@ -89,7 +95,6 @@ async function run(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<num
   const { positionals, flags } = parseInvocation(argv);
   const socket = socketPathFor(flags, env, homedir());
   const [verb, sub, ...rest] = positionals;
-  const send = (project: string, command: ControlCommand): Promise<unknown> => call(socket, { op: 'command', project, command });
   const snapshot = (project: string, sinceSeq?: number): Promise<AgentSnapshot> =>
     call(socket, { op: 'snapshot', project, ...(sinceSeq === undefined ? {} : { sinceSeq }) }) as Promise<AgentSnapshot>;
   const projects = (): Promise<ControlProject[]> => call(socket, { op: 'projects' }) as Promise<ControlProject[]>;
@@ -98,6 +103,11 @@ async function run(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<num
     const resolved = resolveControlProject(await projects(), query.startsWith('.') || query.startsWith('/') ? resolve(query) : query);
     if (!resolved.ok) throw new Error(resolved.error);
     return resolved.project;
+  };
+  // Every command goes through here: a refusal is an error, so the exit code never reports a command that did not happen.
+  const act = async (project: ControlProject, command: ControlCommand): Promise<void> => {
+    const answer = (await call(socket, { op: 'command', project: project.path, command })) as { accepted: boolean };
+    if (!answer.accepted) throw new Error(`Onlook refused ${command.type} for ${project.displayName}`);
   };
 
   switch (verb) {
@@ -115,18 +125,16 @@ async function run(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<num
     }
     case 'chat': {
       if (sub !== 'new') throw new Error('usage: chat new <project>');
-      const project = await findProject(rest[0]);
-      await send(project.path, { type: 'session.newChat' });
+      await act(await findProject(rest[0]), { type: 'session.newChat' });
       return 0;
     }
     case 'send': {
       const project = await findProject(sub);
       const text = rest.join(' ');
       if (text === '') throw new Error('usage: send <project> "<text>" [--model M] [--effort E]');
-      if (flags.model !== undefined) await send(project.path, { type: 'session.setModel', model: flags.model });
-      if (flags.effort !== undefined) await send(project.path, { type: 'session.setEffort', effort: flags.effort });
-      const accepted = (await send(project.path, { type: 'prompt', text })) as { accepted: boolean };
-      if (!accepted.accepted) throw new Error(`Onlook did not accept the prompt for ${project.displayName}`);
+      if (flags.model !== undefined) await act(project, { type: 'session.setModel', model: flags.model });
+      if (flags.effort !== undefined) await act(project, { type: 'session.setEffort', effort: flags.effort });
+      await act(project, { type: 'prompt', text });
       return 0;
     }
     case 'wait': {
@@ -158,15 +166,13 @@ async function run(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<num
       if (pending.questions !== undefined) throw new Error('a question is waiting; answer it with send');
       const option = pending.options.find((o) => (verb === 'approve' ? o.kind === 'allow_once' : o.kind === 'reject_once'));
       if (option === undefined) throw new Error(`the permission offers no ${verb === 'approve' ? 'allow' : 'reject'} option`);
-      const answer = (await send(project.path, { type: 'permission.respond', requestId: pending.requestId, optionId: option.optionId })) as { accepted: boolean };
-      if (!answer.accepted) throw new Error('Onlook did not accept the answer');
+      await act(project, { type: 'permission.respond', requestId: pending.requestId, optionId: option.optionId });
       return 0;
     }
     case 'ship': {
       const project = await findProject(sub);
-      const text = t('gitStatus.prompt.create-pr', { base: project.baseBranch ?? '' });
-      const accepted = (await send(project.path, { type: 'prompt', text })) as { accepted: boolean };
-      if (!accepted.accepted) throw new Error(`Onlook did not accept the prompt for ${project.displayName}`);
+      if (project.shipPrompt === undefined) throw new Error(`the git pill offers no prompt for ${project.displayName} right now`);
+      await act(project, { type: 'prompt', text: project.shipPrompt });
       return 0;
     }
     default:

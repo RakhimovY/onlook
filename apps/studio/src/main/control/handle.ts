@@ -10,6 +10,8 @@ import {
 export interface ControlDeps {
   projects(): ControlProject[];
   snapshot(path: string, sinceSeq?: number): AgentSnapshot | undefined;
+  /** Starts the project's session as opening its tab does, so a prompt needs no window. */
+  open(path: string): Promise<void>;
   command(path: string, command: ClientCommand): Promise<AgentCommandAcceptance>;
 }
 
@@ -64,6 +66,7 @@ export async function handleControlRequest(deps: ControlDeps, line: string): Pro
     if (request.op === 'command') {
       const command = commandFrom(request.command);
       if (command === undefined) return fail('unknown or malformed command');
+      if (command.type === 'prompt') await deps.open(path);
       return ok(await deps.command(path, command));
     }
     return fail('unknown op');

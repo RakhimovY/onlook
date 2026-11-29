@@ -10,8 +10,8 @@ export interface ControlProject {
   branch: string;
   harness?: HarnessId;
   model?: string;
-  /** The base the Project's branch is cut from, for the `ship` prompt; absent until git has measured it. */
-  baseBranch?: string;
+  /** The prompt the git pill would send for this Project's state now; absent when the pill offers none. */
+  shipPrompt?: string;
   busy: boolean;
 }
 
