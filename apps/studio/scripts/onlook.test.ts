@@ -28,7 +28,7 @@ describe('parseInvocation', () => {
 });
 
 describe('socketPathFor', () => {
-  const home = '/home/u';
+  const home = '/fixture';
   const official = `${home}/Library/Application Support/Onlook Studio/control.sock`;
 
   it('prefers --socket, then ONLOOK_CONTROL_SOCKET, without looking at the disk', () => {
