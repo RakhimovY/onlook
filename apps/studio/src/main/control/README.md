@@ -46,6 +46,8 @@ bun apps/studio/scripts/onlook.ts ship "Landing"                 # sends the fix
 
 The CLI uses `--socket <path>` or `ONLOOK_CONTROL_SOCKET` when either is set. Otherwise it uses whichever of the two default sockets exists, the official build's first.
 
+To run it as `onlook` from any folder, run `sh apps/studio/scripts/install-cli.sh` once. It writes `~/.local/bin/onlook`, which runs the CLI in the checkout at `ONLOOK_REPO` (default `~/projects/onlook`) with the `bun` found at install time. That checkout needs `bun install`, and `~/.local/bin` must be on `PATH`. Rerun the script if `bun` moves.
+
 ## Security
 
 - Local user only: the socket is owner-only, and Onlook never listens on a network port.
