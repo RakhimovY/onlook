@@ -36,8 +36,9 @@ Commands: `prompt` (`text`), `session.newChat`, `session.setModel` (`model`), `s
 ```sh
 bun apps/studio/scripts/onlook.ts projects
 bun apps/studio/scripts/onlook.ts send "Landing" "add a hero section" --model <id> --effort high
-bun apps/studio/scripts/onlook.ts wait "Landing" --timeout 600   # 0 idle, 2 needs attention, 1 timeout or error
-bun apps/studio/scripts/onlook.ts read "Landing" --since 120
+bun apps/studio/scripts/onlook.ts wait "Landing" --timeout 600   # 0 idle, 2 needs attention (prints the open requests), 1 timeout or error
+bun apps/studio/scripts/onlook.ts read "Landing" --since 120     # permission requests print their command or file and description
+bun apps/studio/scripts/onlook.ts pending "Landing"              # every open permission request, with its id and details
 bun apps/studio/scripts/onlook.ts approve "Landing"              # or deny
 bun apps/studio/scripts/onlook.ts chat new "Landing"
 bun apps/studio/scripts/onlook.ts chats "Landing"
