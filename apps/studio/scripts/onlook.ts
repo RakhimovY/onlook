@@ -67,8 +67,10 @@ export function pendingPermission(events: readonly StudioEvent[]): PermissionReq
 const PATH_KINDS: ReadonlySet<ToolKind> = new Set(['read', 'edit', 'delete', 'move']);
 
 /** The tool row a request was announced under, folded from its `tool.start` and `tool.update` events. */
-function rowOf(toolCallId: string, events: readonly StudioEvent[]): { name?: string; kind?: ToolKind; target?: string; input?: unknown } {
-  const row: { name?: string; kind?: ToolKind; target?: string; input?: unknown } = {};
+type Row = { name?: string; kind?: ToolKind; target?: string; input?: unknown };
+
+function rowOf(toolCallId: string, events: readonly StudioEvent[]): Row {
+  const row: Row = {};
   for (const event of events) {
     if ((event.type !== 'tool.start' && event.type !== 'tool.update') || event.toolCallId !== toolCallId) continue;
     if (event.type === 'tool.start') {
@@ -81,19 +83,50 @@ function rowOf(toolCallId: string, events: readonly StudioEvent[]): { name?: str
   return row;
 }
 
+/** The name and kind a request's tool shows under when no row announced it. */
+const UNROWED_TOOLS: Readonly<Record<string, { name: string; kind: ToolKind }>> = {
+  Bash: { name: 'Bash', kind: 'execute' },
+  commandExecution: { name: 'Bash', kind: 'execute' },
+  Edit: { name: 'Edit', kind: 'edit' },
+  fileChange: { name: 'Edit', kind: 'edit' },
+};
+
+/** The row a request shows under. Codex can send an approval with only its own input, so the request stands in for a missing row. */
+function rowFor(request: PermissionRequest, events: readonly StudioEvent[]): Row & { name: string } {
+  const row = rowOf(request.toolCallId, events);
+  if (row.name !== undefined) return { ...row, name: row.name };
+  const unrowed = UNROWED_TOOLS[request.toolName];
+  return { ...row, name: unrowed?.name ?? request.toolName, kind: unrowed?.kind, input: row.input ?? request.input };
+}
+
+/** What the request acts on: a change lists every one of its paths, a command is its text. */
+function targetsOf(row: Row): string[] {
+  const input = row.input as { changes?: unknown; command?: unknown } | undefined;
+  const changes = input?.changes;
+  if (Array.isArray(changes)) {
+    const paths = changes.flatMap((change: unknown) => {
+      const path = (change as { path?: unknown } | null)?.path;
+      return typeof path === 'string' ? [path] : [];
+    });
+    if (paths.length > 0) return paths;
+  }
+  if (row.target !== undefined) return [row.target];
+  return typeof input?.command === 'string' ? [input.command] : [];
+}
+
 /** The window's approval card as lines. `events` must include the request's tool row. */
 export function permissionLines(request: PermissionRequest, events: readonly StudioEvent[]): string[] {
   const head = `permission ${request.requestId}:`;
   if (request.questions !== undefined) {
     return [`${head} ${request.toolName}`, ...request.questions.flatMap((question) => [`  question: ${question.question}`, `  options: ${question.options.map((option) => option.label).join('; ')}`])];
   }
-  const row = rowOf(request.toolCallId, events);
+  const row = rowFor(request, events);
   const input = (row.input ?? request.input) as { description?: unknown } | undefined;
   const description = request.description ?? (typeof input?.description === 'string' ? input.description : undefined);
   const label = row.kind === 'execute' ? 'command' : row.kind !== undefined && PATH_KINDS.has(row.kind) ? 'file' : 'target';
   return [
-    `${head} ${row.name ?? request.toolName}`,
-    ...(row.target === undefined ? [] : [`  ${label}: ${row.target}`]),
+    `${head} ${row.name}`,
+    ...targetsOf(row).map((target) => `  ${label}: ${target}`),
     ...(description === undefined ? [] : [`  description: ${description}`]),
     ...(request.destructiveClass === undefined ? [] : [`  destructive: ${request.destructiveClass}`]),
     ...(request.decisionReason === undefined ? [] : [`  reason: ${request.decisionReason}`]),

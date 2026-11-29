@@ -99,7 +99,7 @@ describe('permissionLines', () => {
     ];
     expect(permissionLines(events[1] as Request, events)).toEqual([
       'permission r3: Edit',
-      '  file: src/app.tsx',
+      '  file: /p/src/app.tsx',
       '  options: Allow (allow_once); Deny (reject_once)',
     ]);
   });
@@ -125,6 +125,39 @@ describe('permissionLines', () => {
       '  question: Which color?',
       '  options: Red; Blue',
     ]);
+  });
+});
+
+describe('permissionLines when no tool row was announced', () => {
+  // Codex's approval requests can arrive with only their own input, as `appserver/session.ts` sends them.
+  it('takes the command from the request input, as Codex sends it', () => {
+    const request = { ...requested('r5', 'Allow pnpm build?'), toolName: 'commandExecution', input: { command: 'pnpm build', cwd: '/p' }, options: [ALLOW, DENY] } as unknown as Request;
+    expect(permissionLines(request, [request])).toEqual([
+      'permission r5: Bash',
+      '  command: pnpm build',
+      '  description: Allow pnpm build?',
+      '  options: Allow (allow_once); Deny (reject_once)',
+    ]);
+  });
+
+  it('lists every path of a multi-file change from the request input', () => {
+    const request = { ...requested('r6'), toolName: 'fileChange', input: { changes: [{ path: '/p/a.ts' }, { path: '/p/b.ts' }] }, options: [ALLOW, DENY] } as unknown as Request;
+    expect(permissionLines(request, [request])).toEqual([
+      'permission r6: Edit',
+      '  file: /p/a.ts',
+      '  file: /p/b.ts',
+      '  options: Allow (allow_once); Deny (reject_once)',
+    ]);
+  });
+});
+
+describe('permissionLines for a multi-file change', () => {
+  it('lists every path in the row input, not only the first target', () => {
+    const events = [
+      started('f2', 'Edit', 'edit', '/p/a.ts', { changes: [{ path: '/p/a.ts' }, { path: '/p/b.ts' }] }),
+      { ...requested('r7'), toolCallId: 'f2', toolName: 'fileChange', options: [] } as unknown as StudioEvent,
+    ];
+    expect(permissionLines(events[1] as Request, events)).toEqual(['permission r7: Edit', '  file: /p/a.ts', '  file: /p/b.ts']);
   });
 });
 
