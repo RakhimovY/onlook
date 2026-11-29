@@ -4,10 +4,30 @@ import type { GitMeasurement, GitSnapshotRow } from '@studio/events';
 import type { GitDropdownOption, GitPillState, NoPrDefault, ReadyDefault } from '@studio/git-ui';
 
 import { intlLocale, t, type StringKey } from '@studio/i18n';
-import { promptKeyFor } from '@studio/git-ui/derive';
 import type { GitPillAction } from './store.js';
 
-export { promptKeyFor };
+export function promptKeyFor(state: GitPillState): StringKey | undefined {
+  switch (state.id) {
+    case 'create-pr':
+      return 'gitStatus.prompt.create-pr';
+    case 'push':
+      return 'gitStatus.prompt.push';
+    case 'upload-changes':
+      return 'gitStatus.prompt.upload-changes';
+    case 'download-changes':
+      return 'gitStatus.prompt.download-changes';
+    case 'fix-checks':
+      return 'gitStatus.prompt.fix-checks';
+    case 'resolve-conflicts':
+      return 'gitStatus.prompt.resolve-conflicts';
+    case 'connect-github':
+      return 'gitStatus.prompt.connect-github';
+    case 'ready-to-merge':
+      return state.dropdownDefault === 'merge' ? 'gitStatus.prompt.merge' : undefined;
+    default:
+      return undefined;
+  }
+}
 
 function promptKeyForOption(option: GitDropdownOption): StringKey | undefined {
   if (option === 'create-pr') return 'gitStatus.prompt.create-pr';

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'bun:test';
 import { handleControlRequest, type ControlDeps } from './handle.js';
 
 const projects: ControlProject[] = [
-  { displayName: 'Landing', workspace: 'site', path: '/work/site-landing', branch: 'main', busy: false, gitAction: 'create-pr' },
-  { displayName: 'Docs', workspace: 'site', path: '/work/site-docs', branch: 'docs', busy: true, gitAction: 'push' },
+  { displayName: 'Landing', workspace: 'site', path: '/work/site-landing', branch: 'main', busy: false },
+  { displayName: 'Docs', workspace: 'site', path: '/work/site-docs', branch: 'docs', busy: true },
 ];
 
 const opened: string[] = [];

@@ -76,17 +76,19 @@ export function transcriptLines(events: readonly StudioEvent[]): string[] {
     // The end's text is the whole block, so it replaces the deltas only when their start was seen too.
     else if (event.type === 'text.end') {
       const found = blocks.get(event.blockId);
-      if (found?.whole === true) found.text = event.text;
+      // Codex ends a block with an empty text: its deltas already carried the words, so an empty end keeps them.
+      if (found?.whole === true && event.text !== '') found.text = event.text;
     }
   }
   for (const found of blocks.values()) if (found.text !== '') lines[found.line] = `agent: ${found.text}`;
   return lines.filter((line) => line !== '');
 }
 
-/** The text `ship` sends: the pill's own prompt, or an error naming the pill's action when that is not commit, push or PR. */
-export function shipTextOf(project: ControlProject): string {
-  if (project.shipPrompt === undefined) throw new Error(`ship sends only commit, push or PR; the git pill's action for ${project.displayName} is ${project.gitAction}`);
-  return project.shipPrompt;
+/** The one prompt `ship` sends; it is English and used as is. */
+export const SHIP_PROMPT = 'Commit all current changes, push this branch, and open a pull request against the base branch if there is none yet. Do not merge.';
+
+export function shipCommand(): ControlCommand {
+  return { type: 'prompt', text: SHIP_PROMPT };
 }
 
 export function call(socketPath: string, request: ControlRequest): Promise<unknown> {
@@ -193,7 +195,7 @@ async function run(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<num
     }
     case 'ship': {
       const project = await findProject(sub);
-      await act(project, { type: 'prompt', text: shipTextOf(project) });
+      await act(project, shipCommand());
       return 0;
     }
     default:
