@@ -13,7 +13,7 @@ Set it when the app starts; a running app does not pick it up. A command that ne
 
 ## Socket
 
-`control.sock` lives in the state folder, the same one that holds the app's data. On macOS that is `~/Library/Application Support/Onlook Studio/control.sock` for the official build and `~/Library/Application Support/Onlook Studio Source/control.sock` for a source build. `STUDIO_STATE_ROOT` moves it. The file is created with mode `0600` and removed on quit. Only the user who runs Onlook can connect.
+`control.sock` lives in the state folder, the same one that holds the app's data. On macOS that is `~/Library/Application Support/Onlook Studio/control.sock` for both the official and the source build. `STUDIO_STATE_ROOT` moves it. The file is created with mode `0600` and removed on quit. Only the user who runs Onlook can connect.
 
 ## Protocol
 
