@@ -1,10 +1,9 @@
 import { expect, test } from 'bun:test';
-import { buildIdentity } from './build-kind.js';
+import { BUILD_IDENTITY } from './build-kind.js';
 import { spawnSync } from 'node:child_process';
 
 test('source and official installs share the Onlook identity and data folder', () => {
-  expect(buildIdentity(false)).toEqual({ appId: 'com.onlook.studio', productName: 'Onlook', dataFolder: 'Onlook Studio' });
-  expect(buildIdentity(true)).toEqual(buildIdentity(false));
+  expect(BUILD_IDENTITY).toEqual({ appId: 'com.onlook.studio', productName: 'Onlook', dataFolder: 'Onlook Studio' });
 });
 
 test('native module imports default to source without the explicit unit-test profile', () => {

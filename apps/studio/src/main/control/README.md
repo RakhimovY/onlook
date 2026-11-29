@@ -45,7 +45,7 @@ bun apps/studio/scripts/onlook.ts chats "Landing"
 bun apps/studio/scripts/onlook.ts ship "Landing"                 # sends the fixed commit, push and open-PR prompt; never merges
 ```
 
-The CLI uses `--socket <path>` or `ONLOOK_CONTROL_SOCKET` when either is set. Otherwise it uses whichever of the two default sockets exists, the official build's first.
+The CLI uses `--socket <path>` or `ONLOOK_CONTROL_SOCKET` when either is set. Otherwise it uses the default socket in the `Onlook Studio` folder.
 
 To run it as `onlook` from any folder, run `sh apps/studio/scripts/install-cli.sh` once. It writes `~/.local/bin/onlook`, which runs the CLI in the checkout at `ONLOOK_REPO` (default `~/projects/onlook`) with the `bun` found at install time. That checkout needs `bun install`, and `~/.local/bin` must be on `PATH`. Rerun the script if `bun` moves.
 

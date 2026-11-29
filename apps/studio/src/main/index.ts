@@ -16,7 +16,7 @@ import { disposeAgentHost, noteClaudeSetupChanged, noteCodexSetupChanged, regist
 import { disposeControl, startControl } from './control/index.js';
 import { flushTranscripts, shutdownTranscripts, transcriptPersistenceStatus } from './agent-host/transcript.js';
 import { COMMIT_SHA } from './build-info.js';
-import { buildIdentity, OFFICIAL_BUILD } from './build-kind.js';
+import { BUILD_IDENTITY, OFFICIAL_BUILD } from './build-kind.js';
 import { flushCanvas, registerCanvasHandlers } from './canvas/index.js';
 import { installArtifacts } from './artifacts/index.js';
 import { artifactSchemeRegistration } from './artifacts/protocol.js';
@@ -96,7 +96,7 @@ const processStartedAt = Date.now();
 reportStateFaultsTo(log('state'));
 const bootLog = log('boot');
 let runningLaunch: ReturnType<typeof trackRunningLaunch>;
-const identity = buildIdentity(OFFICIAL_BUILD);
+const identity = BUILD_IDENTITY;
 app.setName(OFFICIAL_BUILD ? (app.isPackaged ? identity.appId : 'Onlook Development') : identity.productName);
 
 // Before `ready`; after that the switch is never read. An env var because electron-vite spawns Electron itself.

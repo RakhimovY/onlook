@@ -37,14 +37,13 @@ export function parseInvocation(argv: readonly string[]): Invocation {
   return { positionals, flags };
 }
 
-/** `--socket` or `ONLOOK_CONTROL_SOCKET`, else the one default socket that exists: the official build's, then the source build's. */
+/** `--socket` or `ONLOOK_CONTROL_SOCKET`, else the default socket in the Onlook Studio folder. */
 export function socketPathFor(flags: Record<string, string>, env: NodeJS.ProcessEnv, home: string, exists: (path: string) => boolean = existsSync): string {
   const explicit = flags.socket ?? env.ONLOOK_CONTROL_SOCKET;
   if (explicit !== undefined) return explicit;
-  const candidates = ['Onlook Studio', 'Onlook Studio Source'].map((folder) => join(home, 'Library', 'Application Support', folder, 'control.sock'));
-  const found = candidates.find(exists);
-  if (found === undefined) throw new Error(`no control socket at ${candidates.join(' or ')}; start Onlook with ONLOOK_CONTROL=1, or pass --socket`);
-  return found;
+  const path = join(home, 'Library', 'Application Support', 'Onlook Studio', 'control.sock');
+  if (!exists(path)) throw new Error(`no control socket at ${path}; start Onlook with ONLOOK_CONTROL=1, or pass --socket`);
+  return path;
 }
 
 type PermissionRequest = Extract<StudioEvent, { type: 'permission.requested' }>;
