@@ -1,15 +1,16 @@
 # Local control channel
 
-A local program can send work to Onlook through the same command path the window uses. The channel is off unless Onlook starts with `ONLOOK_CONTROL=1`.
+A local program can send work to Onlook through the same command path the window uses. The channel is off unless Onlook starts with `ONLOOK_CONTROL=1`, or the state folder holds a `control.enabled` file.
 
 ## Enable
 
 ```sh
 ONLOOK_CONTROL=1 bun dev                                  # source build
 ONLOOK_CONTROL=1 /Applications/Onlook.app/Contents/MacOS/Onlook   # packaged build, from a shell
+touch "$HOME/Library/Application Support/Onlook Studio/control.enabled"   # packaged build, any launch
 ```
 
-Set it when the app starts; a running app does not pick it up. A command that needs a session (`prompt`, `session.newChat`, `session.setModel`, `session.setEffort`) starts the project's agent session if none is running, as opening its tab does, so the project needs no window.
+`control.enabled` works where no environment variable reaches the app, such as opening it from the Dock or `open -a`. Its contents do not matter. Either way, set it before the app starts; a running app does not pick it up. A command that needs a session (`prompt`, `session.newChat`, `session.setModel`, `session.setEffort`) starts the project's agent session if none is running, as opening its tab does, so the project needs no window.
 
 ## Socket
 
@@ -52,5 +53,5 @@ To run it as `onlook` from any folder, run `sh apps/studio/scripts/install-cli.s
 ## Security
 
 - Local user only: the socket is owner-only, and Onlook never listens on a network port.
-- Off by default: no socket exists without `ONLOOK_CONTROL=1`.
+- Off by default: no socket exists without `ONLOOK_CONTROL=1` or `control.enabled`.
 - Nothing a window cannot do: a prompt is admitted the same way as a typed one, and a permission answer is checked against the open request.

@@ -4,15 +4,14 @@ import { agentCommandFor, agentSnapshotFor } from '../agent-host/index.js';
 import { preferenceFor } from '../agent-host/preferences.js';
 import { storedHarness } from '../agent-host/sessions.js';
 import { log } from '../log/index.js';
-import { readEnvSwitch } from '../env/switch.js';
 import { stateRoot } from '../state/root.js';
 import { isRemovingProject } from '../workspace/remove-project.js';
 import { knownProject, listWorkspaces } from '../workspace/store.js';
+import { isControlEnabled } from './enable.js';
 import { handleControlRequest, type ControlDeps } from './handle.js';
 import { startControlSocket, type ControlSocket } from './server.js';
 
-/** Off unless set to `1`; the socket lives in the state folder and is owner-only. */
-const CONTROL_SWITCH = 'ONLOOK_CONTROL';
+/** The socket lives in the state folder and is owner-only. */
 const CONTROL_SOCKET_NAME = 'control.sock';
 
 let running: ControlSocket | undefined;
@@ -46,10 +45,11 @@ const deps: ControlDeps = {
   command: agentCommandFor,
 };
 
-/** Called once the agent host is registered; a no-op unless `ONLOOK_CONTROL=1`. */
+/** Called once the agent host is registered; a no-op unless the channel is enabled. */
 export function startControl(): void {
-  if (readEnvSwitch(CONTROL_SWITCH) !== '1') return;
-  const socketPath = join(stateRoot(), CONTROL_SOCKET_NAME);
+  const root = stateRoot();
+  if (!isControlEnabled(root)) return;
+  const socketPath = join(root, CONTROL_SOCKET_NAME);
   running = startControlSocket(socketPath, (line) => handleControlRequest(deps, line));
   log('control').info('control socket listening');
 }
