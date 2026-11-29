@@ -56,24 +56,37 @@ export function pendingPermission(events: readonly StudioEvent[]): Extract<Studi
   return [...open.values()].at(-1);
 }
 
-/** What `read` prints, in order: user messages, permission requests, and the agent's text per block (its `text.end`, else its deltas). */
+/** What `read` prints, in order: user messages, permission requests, and the agent's text per block. A block that began before the first event given prints its deltas from there. */
 export function transcriptLines(events: readonly StudioEvent[]): string[] {
   const lines: string[] = [];
-  const blocks = new Map<string, { line: number; text: string }>();
+  const blocks = new Map<string, { line: number; text: string; whole: boolean }>();
+  const block = (blockId: string, whole: boolean) => {
+    let found = blocks.get(blockId);
+    if (found === undefined) {
+      found = { line: lines.push('') - 1, text: '', whole };
+      blocks.set(blockId, found);
+    }
+    return found;
+  };
   for (const event of events) {
     if (event.type === 'message.user') lines.push(`you: ${event.text}`);
     else if (event.type === 'permission.requested') lines.push(`permission ${event.requestId}: ${event.title ?? event.toolName}`);
-    else if (event.type === 'text.start') blocks.set(event.blockId, { line: lines.push('') - 1, text: '' });
-    else if (event.type === 'text.delta') {
-      const block = blocks.get(event.blockId);
-      if (block) block.text += event.delta;
-    } else if (event.type === 'text.end') {
-      const block = blocks.get(event.blockId);
-      if (block) block.text = event.text;
+    else if (event.type === 'text.start') block(event.blockId, true);
+    else if (event.type === 'text.delta') block(event.blockId, false).text += event.delta;
+    // The end's text is the whole block, so it replaces the deltas only when their start was seen too.
+    else if (event.type === 'text.end') {
+      const found = blocks.get(event.blockId);
+      if (found?.whole === true) found.text = event.text;
     }
   }
-  for (const block of blocks.values()) if (block.text !== '') lines[block.line] = `agent: ${block.text}`;
+  for (const found of blocks.values()) if (found.text !== '') lines[found.line] = `agent: ${found.text}`;
   return lines.filter((line) => line !== '');
+}
+
+/** The text `ship` sends: the pill's own prompt, or an error naming the pill's action when that is not commit, push or PR. */
+export function shipTextOf(project: ControlProject): string {
+  if (project.shipPrompt === undefined) throw new Error(`ship sends only commit, push or PR; the git pill's action for ${project.displayName} is ${project.gitAction}`);
+  return project.shipPrompt;
 }
 
 export function call(socketPath: string, request: ControlRequest): Promise<unknown> {
@@ -180,8 +193,7 @@ async function run(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<num
     }
     case 'ship': {
       const project = await findProject(sub);
-      if (project.shipPrompt === undefined) throw new Error(`the git pill offers no prompt for ${project.displayName} right now`);
-      await act(project, { type: 'prompt', text: project.shipPrompt });
+      await act(project, { type: 'prompt', text: shipTextOf(project) });
       return 0;
     }
     default:

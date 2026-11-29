@@ -9,7 +9,7 @@ ONLOOK_CONTROL=1 bun dev                                  # source build
 ONLOOK_CONTROL=1 /Applications/Onlook.app/Contents/MacOS/Onlook   # packaged build, from a shell
 ```
 
-Set it when the app starts; a running app does not pick it up. A prompt starts the project's agent session if none is running, as opening its tab does, so the project needs no window.
+Set it when the app starts; a running app does not pick it up. A command that needs a session (`prompt`, `session.newChat`, `session.setModel`, `session.setEffort`) starts the project's agent session if none is running, as opening its tab does, so the project needs no window.
 
 ## Socket
 
@@ -21,7 +21,7 @@ One JSON object per line, one JSON response per line, answered in order.
 
 | Request | Response `result` |
 |---|---|
-| `{"op":"projects"}` | `ControlProject[]`: `displayName`, `workspace`, `path`, `branch`, `harness`, `model`, `shipPrompt`, `busy` |
+| `{"op":"projects"}` | `ControlProject[]`: `displayName`, `workspace`, `path`, `branch`, `harness`, `model`, `gitAction`, `shipPrompt`, `busy` |
 | `{"op":"snapshot","project":"<p>","sinceSeq":0}` | the agent snapshot (events, `isStreaming`, `needsAttention`, `lastSeq`) |
 | `{"op":"command","project":"<p>","command":{...}}` | `{"accepted": boolean}` |
 
@@ -41,7 +41,7 @@ bun apps/studio/scripts/onlook.ts read "Landing" --since 120
 bun apps/studio/scripts/onlook.ts approve "Landing"              # or deny
 bun apps/studio/scripts/onlook.ts chat new "Landing"
 bun apps/studio/scripts/onlook.ts chats "Landing"
-bun apps/studio/scripts/onlook.ts ship "Landing"                 # sends the prompt the git pill shows for the project's state
+bun apps/studio/scripts/onlook.ts ship "Landing"                 # sends commit and push, push or open-PR; exits 1 naming the pill's action otherwise
 ```
 
 The CLI uses `--socket <path>` or `ONLOOK_CONTROL_SOCKET` when either is set. Otherwise it uses whichever of the two default sockets exists, the official build's first.

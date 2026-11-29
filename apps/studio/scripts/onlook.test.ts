@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { StudioEvent } from '@studio/events';
-import { parseInvocation, pendingPermission, socketPathFor, transcriptLines } from './onlook.js';
+import { parseInvocation, pendingPermission, shipTextOf, socketPathFor, transcriptLines } from './onlook.js';
 
 const requested = (requestId: string, title?: string) =>
   ({ type: 'permission.requested', requestId, title, toolName: 'Bash', options: [] }) as unknown as StudioEvent;
@@ -59,5 +59,34 @@ describe('transcriptLines', () => {
       { type: 'turn.started' },
     ] as unknown as StudioEvent[];
     expect(transcriptLines([...events, requested('r9', 'Run tests')])).toEqual(['you: hi', 'agent: pong', 'agent: done', 'permission r9: Run tests']);
+  });
+});
+
+describe('transcriptLines across a cut', () => {
+  const events = [
+    { seq: 1, type: 'text.start', blockId: 'a' },
+    { seq: 2, type: 'text.delta', blockId: 'a', delta: 'po' },
+    { seq: 3, type: 'text.delta', blockId: 'a', delta: 'ng' },
+    { seq: 4, type: 'text.end', blockId: 'a', text: 'pong' },
+  ] as unknown as StudioEvent[];
+  const after = (since: number) => events.filter((event) => event.seq > since);
+
+  it('prints the tail of a block whose start is before the cut, and its end adds nothing twice', () => {
+    expect(transcriptLines(after(2))).toEqual(['agent: ng']);
+    expect(transcriptLines(after(1))).toEqual(['agent: pong']);
+    expect(transcriptLines(after(3))).toEqual([]);
+    expect(transcriptLines(after(0))).toEqual(['agent: pong']);
+  });
+});
+
+describe('shipTextOf', () => {
+  const base = { displayName: 'Landing', workspace: 'site', path: '/work/site-landing', branch: 'main', busy: false, gitAction: 'create-pr' };
+
+  it('sends the pill prompt when the pill offers commit, push or PR', () => {
+    expect(shipTextOf({ ...base, shipPrompt: 'Push this branch to GitHub.' })).toBe('Push this branch to GitHub.');
+  });
+
+  it('refuses, naming the action, when the pill offers anything else', () => {
+    expect(() => shipTextOf({ ...base, gitAction: 'merge' })).toThrow("the git pill's action for Landing is merge");
   });
 });

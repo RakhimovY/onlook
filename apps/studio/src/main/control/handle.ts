@@ -66,7 +66,9 @@ export async function handleControlRequest(deps: ControlDeps, line: string): Pro
     if (request.op === 'command') {
       const command = commandFrom(request.command);
       if (command === undefined) return fail('unknown or malformed command');
-      if (command.type === 'prompt') await deps.open(path);
+      // Every command that needs a live session starts the project's one first, as opening its tab would.
+      const needsSession = command.type === 'prompt' || command.type === 'session.setModel' || command.type === 'session.setEffort' || command.type === 'session.newChat';
+      if (needsSession) await deps.open(path);
       return ok(await deps.command(path, command));
     }
     return fail('unknown op');

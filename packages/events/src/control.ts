@@ -10,7 +10,9 @@ export interface ControlProject {
   branch: string;
   harness?: HarnessId;
   model?: string;
-  /** The prompt the git pill would send for this Project's state now; absent when the pill offers none. */
+  /** The git pill's current action: its prompt's name (`merge`, `fix-checks`), or the pill state when it offers no prompt. */
+  gitAction: string;
+  /** The text `ship` sends; absent unless the pill's action is commit and push, push or open a PR. */
   shipPrompt?: string;
   busy: boolean;
 }

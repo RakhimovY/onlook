@@ -3,8 +3,8 @@ import { describe, expect, it } from 'bun:test';
 import { handleControlRequest, type ControlDeps } from './handle.js';
 
 const projects: ControlProject[] = [
-  { displayName: 'Landing', workspace: 'site', path: '/work/site-landing', branch: 'main', busy: false },
-  { displayName: 'Docs', workspace: 'site', path: '/work/site-docs', branch: 'docs', busy: true },
+  { displayName: 'Landing', workspace: 'site', path: '/work/site-landing', branch: 'main', busy: false, gitAction: 'create-pr' },
+  { displayName: 'Docs', workspace: 'site', path: '/work/site-docs', branch: 'docs', busy: true, gitAction: 'push' },
 ];
 
 const opened: string[] = [];
@@ -63,11 +63,14 @@ describe('handleControlRequest', () => {
     expect(sent).toEqual([{ path: '/work/site-landing', command: { type: 'prompt', text: 'hi', answersQuestion: true } }]);
   });
 
-  it('starts the project session before a prompt, and not before other commands', async () => {
+  it('starts the project session before each command that needs one, and not before the others', async () => {
     opened.length = 0;
     await handleControlRequest(fakeDeps(), request({ op: 'command', project: 'Landing', command: { type: 'prompt', text: 'hi' } }));
+    await handleControlRequest(fakeDeps(), request({ op: 'command', project: 'Landing', command: { type: 'session.setModel', model: 'm' } }));
+    await handleControlRequest(fakeDeps(), request({ op: 'command', project: 'Landing', command: { type: 'session.setEffort', effort: 'high' } }));
+    await handleControlRequest(fakeDeps(), request({ op: 'command', project: 'Landing', command: { type: 'session.newChat' } }));
     await handleControlRequest(fakeDeps(), request({ op: 'command', project: 'Docs', command: { type: 'interrupt' } }));
-    expect(opened).toEqual(['/work/site-landing']);
+    expect(opened).toEqual(['/work/site-landing', '/work/site-landing', '/work/site-landing', '/work/site-landing']);
   });
 
   it('rebuilds each command from named fields and drops anything else', async () => {
