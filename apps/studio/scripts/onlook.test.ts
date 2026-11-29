@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { StudioEvent } from '@studio/events';
-import { describeEvent, parseInvocation, pendingPermission, socketPathFor } from './onlook.js';
+import { parseInvocation, pendingPermission, socketPathFor, transcriptLines } from './onlook.js';
 
 const requested = (requestId: string, title?: string) =>
   ({ type: 'permission.requested', requestId, title, toolName: 'Bash', options: [] }) as unknown as StudioEvent;
@@ -47,11 +47,17 @@ describe('pendingPermission', () => {
   });
 });
 
-describe('describeEvent', () => {
-  it('prints the messages and permission requests, and nothing else', () => {
-    expect(describeEvent({ type: 'message.user', text: 'hi' } as unknown as StudioEvent)).toBe('you: hi');
-    expect(describeEvent({ type: 'text.end', text: 'done' } as unknown as StudioEvent)).toBe('agent: done');
-    expect(describeEvent(requested('r9', 'Run tests'))).toBe('permission r9: Run tests');
-    expect(describeEvent({ type: 'turn.started' } as unknown as StudioEvent)).toBeUndefined();
+describe('transcriptLines', () => {
+  it('prints the messages, permission requests and the agent text, from its end or its deltas', () => {
+    const events = [
+      { type: 'message.user', text: 'hi' },
+      { type: 'text.start', blockId: 'a' },
+      { type: 'text.delta', blockId: 'a', delta: 'po' },
+      { type: 'text.delta', blockId: 'a', delta: 'ng' },
+      { type: 'text.start', blockId: 'b' },
+      { type: 'text.end', blockId: 'b', text: 'done' },
+      { type: 'turn.started' },
+    ] as unknown as StudioEvent[];
+    expect(transcriptLines([...events, requested('r9', 'Run tests')])).toEqual(['you: hi', 'agent: pong', 'agent: done', 'permission r9: Run tests']);
   });
 });

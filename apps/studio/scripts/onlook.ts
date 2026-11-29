@@ -56,12 +56,24 @@ export function pendingPermission(events: readonly StudioEvent[]): Extract<Studi
   return [...open.values()].at(-1);
 }
 
-/** The window's own text for each event `read` prints; anything else is not printed. */
-export function describeEvent(event: StudioEvent): string | undefined {
-  if (event.type === 'message.user') return `you: ${event.text}`;
-  if (event.type === 'text.end') return `agent: ${event.text}`;
-  if (event.type === 'permission.requested') return `permission ${event.requestId}: ${event.title ?? event.toolName}`;
-  return undefined;
+/** What `read` prints, in order: user messages, permission requests, and the agent's text per block (its `text.end`, else its deltas). */
+export function transcriptLines(events: readonly StudioEvent[]): string[] {
+  const lines: string[] = [];
+  const blocks = new Map<string, { line: number; text: string }>();
+  for (const event of events) {
+    if (event.type === 'message.user') lines.push(`you: ${event.text}`);
+    else if (event.type === 'permission.requested') lines.push(`permission ${event.requestId}: ${event.title ?? event.toolName}`);
+    else if (event.type === 'text.start') blocks.set(event.blockId, { line: lines.push('') - 1, text: '' });
+    else if (event.type === 'text.delta') {
+      const block = blocks.get(event.blockId);
+      if (block) block.text += event.delta;
+    } else if (event.type === 'text.end') {
+      const block = blocks.get(event.blockId);
+      if (block) block.text = event.text;
+    }
+  }
+  for (const block of blocks.values()) if (block.text !== '') lines[block.line] = `agent: ${block.text}`;
+  return lines.filter((line) => line !== '');
 }
 
 export function call(socketPath: string, request: ControlRequest): Promise<unknown> {
@@ -151,10 +163,7 @@ async function run(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<num
     case 'read': {
       const project = await findProject(sub);
       const state = await snapshot(project.path, Number(flags.since ?? 0));
-      for (const event of state.events) {
-        const line = describeEvent(event);
-        if (line !== undefined) console.log(line);
-      }
+      for (const line of transcriptLines(state.events)) console.log(line);
       console.error(`seq ${state.lastSeq}`);
       return 0;
     }
