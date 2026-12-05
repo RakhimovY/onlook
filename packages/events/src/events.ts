@@ -326,7 +326,7 @@ export type StudioEvent =
       parentToolUseId?: string;
     })
   | (EventBase & { type: 'text.delta'; blockId: string; delta: string })
-  | (EventBase & { type: 'text.end'; blockId: string; text: string })
+  | (EventBase & { type: 'text.end'; blockId: string; text: string; untilTurnEnd?: true })
 
   | (EventBase & {
       type: 'thinking.start';
@@ -416,7 +416,7 @@ export interface PermissionOption {
 }
 
 /** The git actions the Claude backend's hook always asks about, whatever mode it runs in (ONL-2190). */
-export type DestructiveClass = 'force_push' | 'branch_delete' | 'hard_reset';
+export type DestructiveClass = 'force_push' | 'branch_delete' | 'hard_reset' | 'discard_or_switch';
 
 /** Only modes a backend enforces, so the composer can offer what it shows (ONL-2190). */
 export type PermissionMode =
