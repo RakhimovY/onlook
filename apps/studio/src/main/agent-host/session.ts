@@ -45,7 +45,7 @@ import { claudeSkills, selectedSkillsAvailable } from './skills.js';
 import { publishChangedSkills, recordQuestionReply, settleQuestionPark, type PublishedSkills } from './session-core.js';
 import { projectSkillBody, readProjectContext, type ProjectSkill } from './project-context.js';
 import type { AgentSkill } from '@studio/events';
-import { userEnvSync, type Env } from '../env/shell-env.js';
+import { mergeEnv, userEnvSync, type Env } from '../env/shell-env.js';
 import { pinClaudeConfigDir } from '../claude/env.js';
 import { log } from '../log/index.js';
 import { claudeExecutablePath } from './cli-path.js';
@@ -141,12 +141,12 @@ export interface AgentSessionOptions extends Partial<CanvasToolSinks> {
   projectSetup?: ProjectSetupToolSinks;
   onSaveAttachment?: import('./studio-tools.js').StudioToolSinks['onSaveAttachment'];
   onDeleteProjectFile?: import('./studio-tools.js').StudioToolSinks['onDeleteProjectFile'];
+  placement?: 'in-place';
 }
 
-/** `undefined` before the capture settles: the child then inherits `process.env`, which already carries the pin. */
-function claudeChildSdkEnv(): Env | undefined {
-  const env = userEnvSync();
-  return env === undefined ? undefined : pinClaudeConfigDir(env);
+/** Before the login-shell capture settles, `process.env` stands in, pinned here all the same (ONL-3438). */
+function claudeChildSdkEnv(): Env {
+  return pinClaudeConfigDir(userEnvSync() ?? mergeEnv(process.env));
 }
 
 /** The SDK's own, narrowed to what a host may read; set only when an `ask` rule forced the prompt. */
@@ -179,11 +179,12 @@ function bashCommand(toolName: string, input: Record<string, unknown>): string |
 function destructiveClassOf(
   toolName: string,
   input: Record<string, unknown>,
+  placement: 'in-place' | undefined,
 ): DestructiveClass | undefined {
   const command = bashCommand(toolName, input);
   if (command === undefined) return undefined;
   try {
-    return classifyDestructiveGit(command);
+    return classifyDestructiveGit(command, placement);
   } catch {
     return 'force_push';
   }
@@ -397,6 +398,7 @@ export class AgentSession {
   }
 
   get isRestoringTranscript(): boolean { return this.log.isRestoringTranscript; }
+  get storedRows(): number { return this.log.storedRows; }
 
   /** Before the first live push, and only once the caller has confirmed the session resumes (ONL-2125). */
   restoreTranscript(rows: readonly StudioEvent[]): void {
@@ -616,7 +618,7 @@ export class AgentSession {
     else signal.addEventListener('abort', () => entry.cancel(), { once: true });
 
     const presentation = toolPresentation(toolName, input, this.cwd);
-    const destructive = destructiveClassOf(toolName, input);
+    const destructive = destructiveClassOf(toolName, input, this.opts.placement);
     const always = askedEveryTime(toolName, input, destructive, opts.matchedAskRule)
       ? undefined
       : alwaysAllowGrant(suggestions, opts.suppressAlwaysAllowRule, bashCommand(toolName, input));
@@ -755,6 +757,7 @@ export class AgentSession {
     const found = destructiveClassOf(
       input.tool_name ?? '',
       (input.tool_input as Record<string, unknown> | undefined) ?? {},
+      this.opts.placement,
     );
     if (found === undefined && !requiresShellApproval(input.tool_name ?? '')) return { continue: true };
 
@@ -1023,13 +1026,14 @@ export class AgentSession {
         },
         mcpServers: {
           [STUDIO_MCP_SERVER]: studioToolServer({
+            ...(this.opts.placement === undefined ? {} : { placement: this.opts.placement }),
             ...(this.opts.projectSetup ? { projectSetup: this.opts.projectSetup } : {}),
             ...(this.opts.onSaveAttachment ? { onSaveAttachment: this.opts.onSaveAttachment } : {}),
             ...(this.opts.onDeleteProjectFile ? { onDeleteProjectFile: this.opts.onDeleteProjectFile } : {}),
             onArtifact: (verb, input) => this.opts.onArtifact?.(verb, input) ??
               Promise.resolve({ ok: false as const, reason: 'No project is attached to this artifact session.' }),
             // Both forward: dropping `cwd` collapsed a monorepo's apps into one server-book entry with every suite green (ONL-1995).
-            onServerRunning: (port, cwd) => this.opts.onServerRunning?.(port, cwd),
+            ...(this.opts.onServerRunning ? { onServerRunning: (port: number | undefined, cwd: string | undefined) => this.opts.onServerRunning?.(port, cwd) } : {}),
             onFrameWorking: (frameId, words) => this.opts.onFrameWorking?.(frameId, words),
             onWaitingOn: (what) => this.opts.onWaitingOn?.(what),
             onCreateProjectTab: () =>

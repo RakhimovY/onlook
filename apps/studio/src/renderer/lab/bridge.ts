@@ -1,4 +1,5 @@
 import {
+  AGENT_APP_IDS,
   APP_COMMAND_ORDER,
   CHANNELS,
   type BridgeOf,
@@ -149,7 +150,7 @@ const answers: Omit<StudioBridge, Inert> & Partial<Pick<StudioBridge, Inert>> = 
     platform: 'darwin',
     isPackaged: false,
   }),
-  appFlags: async () => ({ sections: false, connectors: false, 'invite-tip': true, 'prompt-tip': true, 'frame-covers': true, 'blank-first-moment': true, 'rail-foot': true, 'start-control': true, 'machine-check': true }),
+  appFlags: async () => ({ sections: false, connectors: false, 'invite-tip': true, 'prompt-tip': true, 'frame-covers': true, 'blank-first-moment': true, 'rail-foot': true, 'start-control': true, 'machine-check': true, 'in-place-chat': false }),
   ptyEcho: async () => ({ output: '', error: 'no pty in the lab harness' }),
 
   agentCommand: async (command) => {
@@ -242,7 +243,7 @@ const answers: Omit<StudioBridge, Inert> & Partial<Pick<StudioBridge, Inert>> = 
 
   notificationAction: async () => ({}),
 
-  tabOnScreen: async () => ({ isOnScreen: true }),
+  tabOnScreen: async () => ({ isOnScreen: true, isShown: true }),
 
   onboardingState: async () => ({ hasOnboarded: true }),
   onboardingProgress: async () => {},
@@ -250,6 +251,9 @@ const answers: Omit<StudioBridge, Inert> & Partial<Pick<StudioBridge, Inert>> = 
   machineChooseFolder: async () => 'unavailable',
   machineInstallTools: async () => 'unsupported',
   machineOpenHelp: async () => false,
+  agentAppsList: async () => ({ rows: AGENT_APP_IDS.map((id) => ({ id, isInstalled: id !== 'antigravity', entry: 'none' as const, ...(id === 'antigravity' ? { blocker: 'not-installed' as const } : {}) })), connectionFile: '~/Library/Application Support/Onlook Studio/mcp.json' }),
+  agentAppsConnect: async ({ id }) => ({ ok: true, row: { id, isInstalled: true, entry: 'current' } }),
+  agentAppsRemove: async (id) => ({ ok: true, row: { id, isInstalled: true, entry: 'none' } }),
   onboardingComplete: async () => {},
 
   updateStatus: async () => IDLE_UPDATE_STATE,
@@ -307,6 +311,7 @@ const answers: Omit<StudioBridge, Inert> & Partial<Pick<StudioBridge, Inert>> = 
   tabCreateState: async () => null,
   tabAssignment: async () => null,
   locationSet: async () => {},
+  locationRestore: async () => {},
   tabsState: async () => ({ tabs: [], canCreate: false, isHome: true }),
 
   canvasSnapshot: async () => ({ doc: LAB_CANVAS_DOC }),
@@ -359,6 +364,7 @@ const answers: Omit<StudioBridge, Inert> & Partial<Pick<StudioBridge, Inert>> = 
   settingsSetAnalytics: async (analyticsEnabled) => ({ analyticsEnabled }),
   settingsSetNotificationSound: async (notificationSound) => ({ notificationSound }),
   settingsResolveDiscoverCta: async () => ({ discoverCtaResolved: true }),
+  settingsResolveAgentSetupCard: async () => ({ agentSetupCardResolved: true }),
   settingsDismissTipsPill: async () => ({ tipsPillDismissed: true }),
   settingsDismissConnectorsNotice: async () => ({ connectorsNoticeDismissed: true }),
   settingsMarkTourSeen: async () => ({ tourSeen: true }),

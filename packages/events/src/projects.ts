@@ -58,6 +58,9 @@ export type ProjectImportRefusalReason =
 
 export type ProjectImportEntryPoint = 'discovered' | 'picked';
 
+/** Telemetry's entry points: `outside-agent` is main's own door and never crosses IPC (ONL-3462). */
+export type ProjectImportTelemetryEntryPoint = ProjectImportEntryPoint | 'outside-agent';
+
 export interface ProjectImportRequest {
   /** A discovered row's handle, or the folder the picker answered. */
   handle: string;
@@ -71,9 +74,11 @@ export type ProjectImportOutcome =
 
 export interface OpenProjectRequest {
   workspacePath: string;
+  background?: boolean;
 }
 
 export type OpenProjectResult =
+  | { ok: true; focused: true }
   | {
       ok: true;
       workspace: WorkspaceCreated;

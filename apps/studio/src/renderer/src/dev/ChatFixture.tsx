@@ -80,6 +80,7 @@ export const CHAT_FIXTURE_STRINGS: ChatStrings = {
     force_push: 'This rewrites history on the remote branch. Commits only on the remote will be lost.',
     branch_delete: 'This deletes a branch. Work only on that branch will be lost.',
     hard_reset: 'This throws away commits and any uncommitted changes in the working copy.',
+    discard_or_switch: 'This can discard changes or switch branches in your own folder, where another agent may be working too.',
   },
   imageAttachmentLabel: 'Image',
   imageAlt: 'Image in the conversation',
@@ -99,7 +100,7 @@ export const CHAT_FIXTURE_STRINGS: ChatStrings = {
   toolRows: {
     failedSuffix: ' — failed',
     canceledSuffix: ' — stopped',
-    commandCount: '{count} commands',
+    commandCount: '{count} commands', stepsDone: 'Ran {count} steps', stepsFailed: 'Ran {count} steps, {failed} failed', stepsRunningFailed: 'Running {count} steps, {failed} failed',
     commandsVerb: { running: 'Running {target}', done: 'Ran {target}' },
     overflow: '+{count} more',
     lineCount: '{count} lines',
